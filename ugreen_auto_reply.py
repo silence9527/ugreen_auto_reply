@@ -26,7 +26,9 @@ if not UGREEN_COOKIE:
 
 headers = {
     "User-Agent": "Mozilla/5.0",
-    "Cookie": UGREEN_COOKIE
+    "Cookie": UGREEN_COOKIE,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "zh-CN,zh;q=0.9"
 }
 
 # ✅ 板块 URL（已更新）
@@ -93,20 +95,33 @@ def get_formhash():
 # ✅ 发送回复
 def post_reply(tid, message, formhash):
     global success_count, fail_count
+    thread_url = f"https://club.ugnas.com/thread-{tid}-1-1.html"
     url = f"https://club.ugnas.com/forum.php?mod=post&action=reply&tid={tid}&replysubmit=yes&infloat=yes&handlekey=fastpost"
     data = {
         "message": message,
         "formhash": formhash,
-        "posttime": int(time.time())
+        "posttime": int(time.time()),
+        "usesig": 1,
+        "subject": "",
+        "tid": tid,
+        "infloat": "yes",
+        "handlekey": "fastpost"
     }
+    post_headers = headers.copy()
+    post_headers["Referer"] = thread_url
+    post_headers["Content-Type"] = "application/x-www-form-urlencoded"
     try:
-        res = requests.post(url, headers=headers, data=data, timeout=10)
-        if res.status_code == 200:
+        res = requests.post(url, headers=post_headers, data=data, timeout=10)
+        if res.status_code == 200 and (
+            "succeedhandle_fastpost" in res.text or "回复发布成功" in res.text
+        ):
             success_count += 1
             logging.info(f"✅ 回复成功：帖子ID {tid} 内容：{message}")
         else:
             fail_count += 1
-            logging.warning(f"⚠️ 回复失败：帖子ID {tid} 状态码 {res.status_code}")
+            logging.warning(
+                f"⚠️ 回复失败：帖子ID {tid} 状态码 {res.status_code} 响应片段：{res.text[:80]}"
+            )
     except Exception as e:
         fail_count += 1
         logging.error(f"❌ 回复异常：帖子ID {tid} 错误：{e}")
